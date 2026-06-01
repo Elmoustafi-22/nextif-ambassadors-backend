@@ -232,4 +232,36 @@ export class EmailService {
       console.error("Failed to send task redo email:", error);
     }
   }
+
+  /**
+   * Send Password Reset OTP Email
+   */
+  static async sendPasswordResetOtpEmail(
+    to: string,
+    firstName: string,
+    otp: string
+  ) {
+    const html = `
+        <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+          <h2 style="color: #2563eb;">Password Reset Request</h2>
+          <p>Hello ${firstName},</p>
+          <p>We received a request to reset your password for the <strong>NextIF Ambassador Portal</strong>.</p>
+          <p>Please use the following One-Time Password (OTP) to complete your password reset. This code is valid for 10 minutes.</p>
+          
+          <div style="background: #f9fafb; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
+            <span style="font-size: 32px; font-weight: bold; letter-spacing: 5px; color: #1e3a8a;">${otp}</span>
+          </div>
+          
+          <p>If you did not request a password reset, please ignore this email or contact support if you have concerns.</p>
+          
+          <p>Best regards,<br/>The NextIF Technical Team</p>
+        </div>
+      `;
+
+    return this.sendViaApi({
+      to,
+      subject: "Password Reset OTP - NextIF Ambassador Portal",
+      html,
+    });
+  }
 }

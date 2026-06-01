@@ -6,6 +6,7 @@ import { generateToken } from "../../utils/jwt";
 import { comparePassword, hashPassword } from "../../utils/password";
 import { Model } from "mongoose";
 import crypto from "crypto";
+import { EmailService } from "../../utils/email.service";
 
 /**
  * AMBASSADOR FIRST LOGIN
@@ -348,7 +349,8 @@ export const setupAdminPassword = async (req: Request, res: Response) => {
 };
 
 export const requestPasswordReset = async (req: Request, res: Response) => {
-  const { email, role } = await req.body;
+  const { email, role } = req.body;
+  console.log(`[PasswordReset] Request received for email: ${email}, role: ${role}`);
 
   const Model = (role === "ADMIN" ? Admin : Ambassador) as Model<
     IAdmin | IAmbassador
@@ -359,42 +361,68 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
   });
 
   if (!user) {
+    console.log(`[PasswordReset] User not found: ${email}`);
     return res.json({
-      message: "If the email exists, a reset link will be sent",
+      message: "If the email exists, an OTP will be sent",
     });
   }
 
-  const { rawToken, hashedToken, expiresAt } = generateResetToken();
+  // Generate 6-digit OTP
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  // Hash the OTP using sha256 to store in the DB
+  const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
 
-  user.passwordResetToken = hashedToken;
-  user.passwordResetExpires = expiresAt;
+  user.passwordResetToken = hashedOtp;
+  // OTP is valid for 10 minutes
+  user.passwordResetExpires = new Date(Date.now() + 10 * 60 * 1000);
 
   await user.save();
-  // 🔔 Email integration comes here later
-  // sendEmail(rawToken)
+
+  try {
+    await EmailService.sendPasswordResetOtpEmail(
+      user.email,
+      user.firstName,
+      otp
+    );
+    console.log(`[PasswordReset] OTP email sent successfully to: ${user.email}`);
+  } catch (error) {
+    console.error(`[PasswordReset] Failed to send OTP email to: ${user.email}`, error);
+    return res.status(500).json({
+      message: "Failed to send reset email. Please try again later.",
+    });
+  }
 
   res.json({
-    message: "Password reset instructions sent",
+    message: "OTP sent successfully to your email",
   });
 };
 
 export const resetPassword = async (req: Request, res: Response) => {
-  const { token, password, role } = req.body;
+  const { email, otp, password, role } = req.body;
+  console.log(`[PasswordReset] Reset password attempt for email: ${email}, role: ${role}`);
 
-  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+  if (!email || !otp || !password) {
+    return res.status(400).json({
+      message: "Missing required fields",
+    });
+  }
 
   const Model = (role === "ADMIN" ? Admin : Ambassador) as Model<
     IAdmin | IAmbassador
   >;
 
+  const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
+
   const user = await Model.findOne({
-    passwordResetToken: hashedToken,
+    email: email.toLowerCase(),
+    passwordResetToken: hashedOtp,
     passwordResetExpires: { $gt: new Date() },
   }).select("+password");
 
   if (!user) {
+    console.log(`[PasswordReset] Invalid or expired OTP for: ${email}`);
     return res.status(400).json({
-      message: "Invalid or expired token",
+      message: "Invalid or expired OTP",
     });
   }
 
@@ -406,6 +434,7 @@ export const resetPassword = async (req: Request, res: Response) => {
   }
 
   await user.save();
+  console.log(`[PasswordReset] Password updated successfully for: ${email}`);
 
   res.json({
     message: "Password reset successful",
