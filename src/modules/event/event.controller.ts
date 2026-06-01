@@ -52,7 +52,7 @@ export const deleteEvent = async (req: Request, res: Response) => {
     }
 
     // Also delete associated attendance records
-    await Attendance.deleteMany({ event: new Types.ObjectId(id) });
+    await Attendance.deleteMany({ event: new (Types.ObjectId as any)(id) });
 
     res.json({ message: "Event deleted successfully" });
   } catch (error) {
@@ -105,12 +105,12 @@ export const markAttendance = async (req: Request, res: Response) => {
 
     const attendance = await Attendance.findOneAndUpdate(
       {
-        event: new Types.ObjectId(eventId),
-        ambassador: new Types.ObjectId(ambassadorId),
+        event: new (Types.ObjectId as any)(eventId),
+        ambassador: new (Types.ObjectId as any)(ambassadorId),
       },
       {
         status,
-        markedBy: new Types.ObjectId(req.user!.id),
+        markedBy: new (Types.ObjectId as any)(req.user!.id),
         markedAt: new Date(),
       },
       { upsert: true, new: true }
@@ -134,13 +134,13 @@ export const markBulkAttendance = async (req: Request, res: Response) => {
     const operations = items.map((item: any) => ({
       updateOne: {
         filter: {
-          event: new Types.ObjectId(eventId),
-          ambassador: new Types.ObjectId(item.ambassadorId),
+          event: new (Types.ObjectId as any)(eventId),
+          ambassador: new (Types.ObjectId as any)(item.ambassadorId),
         },
         update: {
           $set: {
             status: item.status,
-            markedBy: new Types.ObjectId(req.user!.id),
+            markedBy: new (Types.ObjectId as any)(req.user!.id),
             markedAt: new Date(),
           },
         },
@@ -170,7 +170,7 @@ export const getEventAttendance = async (req: Request, res: Response) => {
 
     // Get all attendance records for this event
     const attendanceRecords = await Attendance.find({
-      event: new Types.ObjectId(eventId),
+      event: new (Types.ObjectId as any)(eventId),
     });
 
     // Create a map for quick access

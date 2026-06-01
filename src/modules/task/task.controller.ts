@@ -70,7 +70,7 @@ export const createTask = async (req: Request, res: Response) => {
     requirements,
     whatToDo: whatToDo || [],
     materials: materials || [],
-    createdBy: new Types.ObjectId(req.user!.id),
+    createdBy: new (Types.ObjectId as any)(req.user!.id),
   });
 
   res.status(201).json(task);

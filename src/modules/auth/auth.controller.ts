@@ -16,30 +16,37 @@ export const ambassadorFirstLoginController = async (
   res: Response
 ) => {
   const { email, lastName } = req.body;
+  console.log(`[FirstLogin] Ambassador first-time login attempt. Email: ${email}, LastName: ${lastName}`);
 
   const ambassador = await Ambassador.findOne({
     email: email.toLowerCase(),
   });
 
   if (!ambassador) {
+    console.log(`[FirstLogin] Ambassador NOT found in database for email: ${email}`);
     return res.status(401).json({
       message: "Invalid credentials",
     });
   }
 
+  console.log(`[FirstLogin] Ambassador found. accountStatus: ${ambassador.accountStatus}, passwordSet: ${ambassador.passwordSet}, dbLastName: ${ambassador.lastName}`);
+
   if (ambassador.accountStatus === "SUSPENDED") {
+    console.log(`[FirstLogin] Login rejected: Account suspended.`);
     return res.status(403).json({
       message: "Account suspended",
     });
   }
 
   if (ambassador.passwordSet) {
+    console.log(`[FirstLogin] Login rejected: Password already set.`);
     return res.status(400).json({
       message: "Password already set. Please login normally",
     });
   }
 
   if (ambassador.lastName.toLowerCase() !== lastName.toLowerCase()) {
+    console.log(`[FirstLogin] Login rejected: Last name mismatch. Expected: ${ambassador.lastName}, Got: ${lastName}`);
     return res.status(401).json({
       message: "Invalid credentials",
     });
@@ -73,24 +80,30 @@ export const ambassadorLoginController = async (
   res: Response
 ) => {
   const { email, password } = req.body;
+  console.log(`[Login] Ambassador login attempt. Email: ${email}`);
 
   const ambassador = await Ambassador.findOne({
     email: email.toLowerCase(),
   }).select("+password");
 
   if (!ambassador) {
+    console.log(`[Login] Ambassador NOT found in database for email: ${email}`);
     return res.status(401).json({
       message: "Invalid credentials",
     });
   }
 
+  console.log(`[Login] Ambassador found. accountStatus: ${ambassador.accountStatus}, passwordSet: ${ambassador.passwordSet}, hasPasswordInDb: ${!!ambassador.password}`);
+
   if (ambassador.accountStatus === "SUSPENDED") {
+    console.log(`[Login] Login rejected: Account suspended.`);
     return res.status(403).json({
       message: "Account suspended",
     });
   }
 
   if (!ambassador.passwordSet) {
+    console.log(`[Login] Login rejected: Password not set.`);
     return res.status(400).json({
       message:
         "Password not set. Use first login (your email and lastname as password)",
@@ -101,6 +114,7 @@ export const ambassadorLoginController = async (
     password,
     ambassador.password as string
   );
+  console.log(`[Login] Password comparison result: ${isMatch}`);
 
   if (!isMatch) {
     return res.status(401).json({
@@ -175,25 +189,31 @@ export const resetAmbassadorPassword = async (req: Request, res: Response) => {
 
 export const adminLogin = async (req: Request, res: Response) => {
   const { email, password } = req.body;
+  console.log(`[AdminLogin] Admin login attempt. Email: ${email}`);
 
   const admin = await Admin.findOne({
     email: email.toLowerCase(),
   }).select("+password");
 
   if (!admin) {
+    console.log(`[AdminLogin] Admin NOT found in database for email: ${email}`);
     return res.status(401).json({
       message: "Invalid credentials",
     });
   }
 
+  console.log(`[AdminLogin] Admin found. accountStatus: ${admin.accountStatus}, passwordSet: ${admin.passwordSet}, hasPasswordInDb: ${!!admin.password}`);
+
   // Check if password is set
   if (!admin.passwordSet) {
+    console.log(`[AdminLogin] Login rejected: Password not set.`);
     return res.status(400).json({
       message: "Password not set. Please use first-time login.",
     });
   }
 
   const isMatch = await comparePassword(password, admin.password);
+  console.log(`[AdminLogin] Password comparison result: ${isMatch}`);
 
   if (!isMatch) {
     return res.status(401).json({
@@ -229,18 +249,24 @@ export const adminFirstLoginController = async (
   res: Response
 ) => {
   const { email, lastName } = req.body;
+  console.log(`[AdminFirstLogin] Admin first-time login attempt. Email: ${email}, LastName: ${lastName}`);
 
   const admin = await Admin.findOne({ email: email.toLowerCase() });
 
   if (!admin) {
+    console.log(`[AdminFirstLogin] Admin NOT found in database for email: ${email}`);
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
+  console.log(`[AdminFirstLogin] Admin found. accountStatus: ${admin.accountStatus}, passwordSet: ${admin.passwordSet}, dbLastName: ${admin.lastName}`);
+
   if (admin.accountStatus === "SUSPENDED") {
+    console.log(`[AdminFirstLogin] Login rejected: Account suspended.`);
     return res.status(403).json({ message: "Account suspended" });
   }
 
   if (admin.passwordSet) {
+    console.log(`[AdminFirstLogin] Login rejected: Password already set.`);
     return res
       .status(400)
       .json({ message: "Password already set. Please login normally." });
@@ -248,6 +274,7 @@ export const adminFirstLoginController = async (
 
   // Check last name
   if (admin.lastName.toLowerCase() !== lastName.toLowerCase()) {
+    console.log(`[AdminFirstLogin] Login rejected: Last name mismatch. Expected: ${admin.lastName}, Got: ${lastName}`);
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
