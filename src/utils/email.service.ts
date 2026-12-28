@@ -1,64 +1,48 @@
 import { env } from "../config/env";
+import { Outbox } from "@getoutbox/sdk";
+import { randomUUID } from "node:crypto";
 
 export class EmailService {
-  private static readonly BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+  static async sendAdminInvitation(to: string, token: string) {
+    const link = new URL("/accept-invite", env.ADMIN_FRONTEND_URL);
+    link.hash = new URLSearchParams({ token }).toString();
+    return this.sendViaApi({
+      to,
+      kind: "admin_invitation",
+      subject: "Your NextIF administrator invitation",
+      html: `<p>You have been invited to the NextIF Admin Portal.</p><p><a href="${link.toString()}">Set your password</a></p><p>This link expires in 24 hours. If you did not expect this invitation, you can ignore it.</p>`,
+    });
+  }
 
   /**
-   * Internal helper to send email via Brevo HTTP API
+   * Queue a transactional email with Outbox Stack.
    */
   private static async sendViaApi(options: {
     to: string;
     subject: string;
     html: string;
+    kind: string;
     senderName?: string;
   }) {
-    if (!env.SMTP_PASS) {
-      console.error(
-        "❌ Email Error: SMTP_PASS is not defined in environment variables."
-      );
-      throw new Error("Brevo API Key (SMTP_PASS) is missing.");
+    if (!env.OUTBOX_API_KEY) {
+      throw new Error("OUTBOX_API_KEY is missing.");
     }
 
-    const payload = {
-      sender: {
-        name: options.senderName || "NextIF",
-        email: env.FROM_EMAIL,
-      },
-      to: [{ email: options.to }],
-      subject: options.subject,
-      htmlContent: options.html,
-    };
-
     try {
-      // Diagnostic log (masked)
-      console.log(
-        `Attempting to send email via Brevo API. Key length: ${
-          env.SMTP_PASS.length
-        }, Starts with: ${env.SMTP_PASS.substring(0, 5)}...`
-      );
-
-      const response = await fetch(this.BREVO_API_URL, {
-        method: "POST",
-        headers: {
-          "api-key": env.SMTP_PASS,
-          "content-type": "application/json",
-          accept: "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          `Brevo API Error: ${response.status} - ${JSON.stringify(data)}`
-        );
-      }
-
-      console.log("Email sent successfully via Brevo API:", data);
-      return data;
+      const outbox = new Outbox({ apiKey: env.OUTBOX_API_KEY });
+      const result = await outbox.send({
+        from: env.FROM_EMAIL,
+        fromName: options.senderName || "NextIF",
+        to: options.to,
+        ...(env.EMAIL_REPLY_TO ? { replyTo: env.EMAIL_REPLY_TO } : {}),
+        subject: options.subject,
+        html: options.html,
+        metadata: { app: "nextif-ambassador", kind: options.kind },
+      }, { idempotencyKey: `nextif:${randomUUID()}` });
+      console.log("Email queued via Outbox Stack:", result.id);
+      return result;
     } catch (error) {
-      console.error("Failed to send email via Brevo API:", error);
+      console.error("Failed to queue email via Outbox Stack:", error);
       throw error;
     }
   }
@@ -100,6 +84,7 @@ export class EmailService {
 
     return this.sendViaApi({
       to,
+      kind: "admin_welcome",
       subject: "Admin Access Granted: NextIF Ambassador Portal",
       html,
     });
@@ -149,6 +134,7 @@ export class EmailService {
 
     return this.sendViaApi({
       to,
+      kind: "ambassador_welcome",
       subject: "Welcome to the NextIF Ambassador Portal!",
       html,
     });
@@ -185,6 +171,7 @@ export class EmailService {
     try {
       await this.sendViaApi({
         to,
+        kind: "task_assigned",
         subject: `New Task Assigned: ${taskTitle}`,
         html,
       });
@@ -225,6 +212,7 @@ export class EmailService {
     try {
       await this.sendViaApi({
         to,
+        kind: "task_redo",
         subject: `Action Required: Redo for ${taskTitle}`,
         html,
       });
@@ -260,6 +248,7 @@ export class EmailService {
 
     return this.sendViaApi({
       to,
+      kind: "password_reset_otp",
       subject: "Password Reset OTP - NextIF Ambassador Portal",
       html,
     });

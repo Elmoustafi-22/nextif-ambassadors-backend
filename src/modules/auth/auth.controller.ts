@@ -266,6 +266,10 @@ export const adminFirstLoginController = async (
     return res.status(403).json({ message: "Account suspended" });
   }
 
+  if (admin.inviteRequired) {
+    return res.status(403).json({ message: "Use the invitation link sent to your email to set your password." });
+  }
+
   if (admin.passwordSet) {
     console.log(`[AdminFirstLogin] Login rejected: Password already set.`);
     return res

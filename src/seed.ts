@@ -28,7 +28,7 @@ const seedAdmin = async () => {
 
     const adminExists = await Admin.findOne({ email: email.toLowerCase() });
     if (adminExists) {
-      console.log(`❌ Admin with email ${email} already exists.`);
+      console.log(`Admin with email ${email} already exists.`);
       return;
     }
 
@@ -53,12 +53,12 @@ const seedAdmin = async () => {
         firstName,
         lastName
       );
-      console.log("📧 Welcome email sent to admin via Brevo API.");
+      console.log("Welcome email queued for admin via Outbox Stack.");
     } catch (error) {
-      console.error("❌ Failed to send welcome email to admin:", error);
+      console.error("Failed to send welcome email to admin:", error);
     }
 
-    console.log("✅ Pre-loaded Admin created successfully:");
+    console.log("Pre-loaded Admin created successfully:");
     console.log(`Email: ${email}`);
     console.log(`Name: ${firstName} ${lastName}`);
     console.log(`Position: ${title}`);

@@ -193,6 +193,7 @@ export const createAmbassador = async (req: Request, res: Response) => {
   });
 
   // Send Welcome Email
+  let emailSent = true;
   try {
     await EmailService.sendAmbassadorWelcomeEmail(
       ambassador.email,
@@ -200,11 +201,28 @@ export const createAmbassador = async (req: Request, res: Response) => {
       ambassador.lastName
     );
   } catch (error) {
+    emailSent = false;
     console.error("Failed to send welcome email:", error);
     // Continue anyway since ambassador is created
   }
 
-  res.status(201).json(ambassador);
+  res.status(201).json({ ...ambassador.toObject(), emailSent });
+};
+
+export const resendAmbassadorWelcome = async (req: Request, res: Response) => {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id || "")) {
+    return res.status(400).json({ message: "Invalid ambassador ID." });
+  }
+  const ambassador = await Ambassador.findOne({
+    _id: req.params.id, accountStatus: { $in: ["PRELOADED", "PASSWORD_PENDING"] }, passwordSet: false,
+  });
+  if (!ambassador) return res.status(404).json({ message: "Pending ambassador account not found." });
+  try {
+    await EmailService.sendAmbassadorWelcomeEmail(ambassador.email, ambassador.firstName, ambassador.lastName);
+  } catch {
+    return res.status(502).json({ message: "Welcome email could not be sent. Please try again." });
+  }
+  return res.json({ message: "Welcome email sent." });
 };
 
 export const getAmbassadorById = async (req: Request, res: Response) => {
@@ -587,7 +605,7 @@ export const getAllAdmins = async (req: Request, res: Response) => {
   if (!req.user) return res.status(401).json({ message: "Unauthorized" });
 
   const admins = await Admin.find({ _id: { $ne: req.user.id } }) // Exclude self
-    .select("firstName lastName email title avatar accountStatus createdAt")
+      .select("firstName lastName email title avatar role accountStatus createdAt inviteRequired passwordSet")
     .sort({ createdAt: -1 });
 
   res.json(admins);

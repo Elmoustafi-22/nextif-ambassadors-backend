@@ -1,4 +1,5 @@
 import { Application, Router } from "express";
+import reminderRouter from "./modules/reminder/reminder.routes";
 import authRouter from "./modules/auth/auth.routes";
 import adminRouter from "./modules/admin/admin.routes";
 import ambassadorRouter from "./modules/ambassador/ambassador.routes";
@@ -8,6 +9,7 @@ import complaintRouter from "./modules/complaint/complaint.routes";
 import eventRouter from "./modules/event/event.routes";
 
 const router = Router();
+router.use("/cron", reminderRouter);
 
 // Mount Auth Routes
 router.use("/auth", authRouter);

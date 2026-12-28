@@ -24,6 +24,7 @@ describe("Task Controller - createTask", () => {
 
   beforeEach(() => {
     req = {
+      user: { id: "111111111111111111111111", role: "ADMIN" },
       body: {
         title: "Adhoc Task",
         explanation: "This is an adhoc task",

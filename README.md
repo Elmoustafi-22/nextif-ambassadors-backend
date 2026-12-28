@@ -11,7 +11,7 @@ The backend API service for the NextIF Ambassador Platform. It provides RESTful 
 - **Authentication:** JWT & Bcryptjs
 - **Testing:** Jest & Supertest
 - **File Uploads:** Multer & Cloudinary
-- **Email:** Nodemailer (SMTP based notifications)
+- **Email:** Outbox Stack transactional email API
 
 ## Core Features
 
@@ -31,7 +31,7 @@ The backend API service for the NextIF Ambassador Platform. It provides RESTful 
   - Attendance history tracking for ambassadors.
 - **File & Link Submissions:** Secure uploads via Cloudinary.
 
-- Node.js (v18 or higher recommended)
+- Node.js (v20.3 or higher)
 - MongoDB instance (local or Atlas)
 - npm
 
@@ -46,11 +46,17 @@ JWT_SECRET=your_jwt_secret
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
-EMAIL_USER=your_email_user
-EMAIL_PASS=your_email_password
+OUTBOX_API_KEY=your_outbox_sending_api_key
+FROM_EMAIL=no-reply@your-verified-domain.com
+EMAIL_REPLY_TO=support@your-verified-domain.com
+OUTBOX_WEBHOOK_SECRET=your_webhook_signing_secret
 FRONTEND_URL=url_of_ambassador_frontend
 ADMIN_FRONTEND_URL=url_of_admin_frontend
 ```
+
+Verify the sender domain and enable sending in Outbox Stack before using the API key. `EMAIL_REPLY_TO` is optional. To track delivery, configure a signed webhook at `POST /api/v1/webhooks/outbox` on the public backend URL and set `OUTBOX_WEBHOOK_SECRET` to its signing secret. Delivery events are stored in MongoDB in the `emaildeliveryevents` collection. Queue acceptance does not guarantee inbox delivery.
+
+For a manual delivery test, run "npx ts-node email-test.ts recipient@example.com". This sends a real email to the specified address. Remove the old Brevo SMTP settings from your deployment after configuring Outbox Stack.
 
 ## Installation
 
@@ -94,6 +100,8 @@ npm start
 ```
 
 ## Testing
+
+See [Scheduled task reminders](REMINDERS.md) for cron configuration and verification.
 
 To run the test suite:
 

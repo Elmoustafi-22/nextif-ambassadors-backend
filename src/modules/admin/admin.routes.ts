@@ -1,10 +1,12 @@
 import { Router } from "express";
+import { inviteAdmin, resendAdminInvite } from "./adminInvitations";
 import { protect } from "../../middlewares/auth.middleware";
 import { role } from "../../middlewares/roles.middleware";
 import { upload, csvUpload } from "../../middlewares/upload.middleware";
 import { validate } from "../../middlewares/validation.middleware";
 import { createAmbassadorSchema } from "../../utils/validation.schemas";
 import {
+  resendAmbassadorWelcome,
   getAdminProfile,
   updateAdminProfile,
   getAllAmbassadors,
@@ -45,6 +47,8 @@ adminRouter.post("/announcements", sendAnnouncement);
 // Admin Directory & Internal Messaging
 adminRouter.get("/list", getAllAdmins); // /api/v1/admin/list
 adminRouter.get("/list/:id", getAdminById);
+adminRouter.post("/invitations", inviteAdmin);
+adminRouter.post("/invitations/:id/resend", resendAdminInvite);
 adminRouter.post("/internal-messages", sendAdminMessage);
 
 // Ambassador Management (Admin View)
@@ -63,6 +67,7 @@ adminRouter.get("/ambassadors/:id", getAmbassadorById);
 adminRouter.patch("/ambassadors/:id", updateAmbassador);
 adminRouter.patch("/ambassadors/:id/status", updateAmbassadorStatus);
 adminRouter.post("/ambassadors/:id/force-reset", forceResetAmbassadorPassword);
+adminRouter.post("/ambassadors/:id/resend-welcome", resendAmbassadorWelcome);
 adminRouter.delete("/ambassadors/:id", deleteAmbassador);
 
 export default adminRouter;

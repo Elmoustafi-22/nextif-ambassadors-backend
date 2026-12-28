@@ -1,4 +1,6 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
+import { acceptAdminInvite } from "../admin/adminInvitations";
 import {
   ambassadorFirstLoginController,
   ambassadorLoginController,
@@ -18,6 +20,7 @@ import {
 } from "../../utils/validation.schemas";
 
 const authRouter = Router();
+authRouter.post("/admin/accept-invite", rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), acceptAdminInvite);
 
 // Ambassador Auth
 authRouter.post(

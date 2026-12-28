@@ -33,6 +33,9 @@ export const getTaskById = async (req: Request, res: Response) => {
     return res.json({
       ...task.toObject(),
       status: submission ? submission.status : "PENDING",
+      submission: submission || null,
+      dueDate: submission?.status === "REDO" && submission.individualDueDate
+        ? submission.individualDueDate : task.dueDate,
     });
   }
 

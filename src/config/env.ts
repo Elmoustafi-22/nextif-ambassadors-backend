@@ -12,10 +12,9 @@ export const env = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "1d",
 
   SALT_ROUNDS: parseInt(process.env.SALT_ROUNDS || "10", 10),
-  SMTP_HOST: process.env.SMTP_HOST || "smtp-relay.brevo.com",
-  SMTP_PORT: parseInt(process.env.SMTP_PORT || "587", 10),
-  SMTP_USER: process.env.SMTP_USER,
-  SMTP_PASS: process.env.SMTP_PASS,
+  OUTBOX_API_KEY: process.env.OUTBOX_API_KEY,
+  OUTBOX_WEBHOOK_SECRET: process.env.OUTBOX_WEBHOOK_SECRET,
+  EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
   FROM_EMAIL: process.env.FROM_EMAIL || "no-reply@nextif.com",
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:3000",
   ADMIN_FRONTEND_URL: process.env.ADMIN_FRONTEND_URL || "http://localhost:3000",
@@ -25,7 +24,7 @@ export const env = {
 };
 
 if (!env.MONGODB_URI) {
-  throw new Error("❌ Fatal Error: MONGODB_URI is not defined");
+  throw new Error("Fatal Error: MONGODB_URI is not defined");
 }
 
 if (
@@ -34,7 +33,7 @@ if (
   !env.CLOUDINARY_API_SECRET
 ) {
   console.warn(
-    "⚠️ Warning: Cloudinary configuration is missing. File uploads will fail."
+    "️ Warning: Cloudinary configuration is missing. File uploads will fail."
   );
 }
 
@@ -42,5 +41,5 @@ if (
   env.JWT_SECRET === "super_secret_fallback_change_this" &&
   env.NODE_ENV === "production"
 ) {
-  console.warn("⚠️ Warning: Using default JWT_SECRET in production!");
+  console.warn("️ Warning: Using default JWT_SECRET in production!");
 }

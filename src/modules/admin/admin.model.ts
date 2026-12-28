@@ -11,6 +11,9 @@ export interface IAdmin {
   passwordResetExpires?: Date | undefined;
   role: "ADMIN";
   passwordSet: boolean;
+  inviteRequired?: boolean;
+  inviteTokenHash?: string | undefined;
+  inviteExpires?: Date | undefined;
   accountStatus: "ACTIVE" | "PRELOADED" | "SUSPENDED";
 }
 
@@ -33,6 +36,9 @@ const adminSchema = new Schema<IAdmin>(
     passwordResetExpires: { type: Date },
     role: { type: String, enum: ["ADMIN"], default: "ADMIN" },
     passwordSet: { type: Boolean, default: false },
+    inviteRequired: { type: Boolean, default: false },
+    inviteTokenHash: { type: String, select: false },
+    inviteExpires: { type: Date, select: false },
     accountStatus: { type: String, enum: ["ACTIVE", "PRELOADED", "SUSPENDED"], default: "ACTIVE" }
   },
   {
