@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import { resolveCohort } from "../cohort/cohort.controller";
+import { isValidObjectId, Types } from "mongoose";
 import Admin from "./admin.model";
 import Ambassador from "../ambassador/ambassador.model";
 import { hashPassword } from "../../utils/password";
@@ -121,6 +123,12 @@ export const getAllAmbassadors = async (req: Request, res: Response) => {
 
   const query: any = {};
   if (status) query.accountStatus = status;
+  const cohort = req.query.cohort;
+  if (cohort === "unassigned") query["cohortIds.0"] = { $exists: false };
+  else if (cohort) {
+    if (typeof cohort !== "string" || !isValidObjectId(cohort)) return res.status(400).json({ message: "Invalid cohort." });
+    query.cohortIds = cohort;
+  }
   if (search) {
     query.$or = [
       { firstName: { $regex: search, $options: "i" } },
@@ -130,6 +138,7 @@ export const getAllAmbassadors = async (req: Request, res: Response) => {
   }
 
   const ambassadors = await Ambassador.find(query)
+    .populate("cohortIds", "name startDate endDate concludedAt")
     .limit(Number(limit))
     .skip((Number(page) - 1) * Number(limit))
     .sort({ createdAt: -1 });
@@ -161,6 +170,8 @@ export const createAmbassador = async (req: Request, res: Response) => {
     facebook,
   } = req.body;
 
+  const cohortId = await resolveCohort(req.body.cohortId);
+  if (cohortId === null) return res.status(400).json({ message: "Cohort not found." });
   const existing = await Ambassador.findOne({ email: email.toLowerCase() });
   if (existing) {
     return res
@@ -179,6 +190,7 @@ export const createAmbassador = async (req: Request, res: Response) => {
     firstName,
     lastName,
     email,
+    cohortIds: cohortId ? [new Types.ObjectId(cohortId)] : [],
     profile: {
       institution,
       courseOfStudy,
@@ -363,6 +375,8 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
   }
 
   try {
+    const cohortId = await resolveCohort(req.body.cohortId);
+    if (cohortId === null) return res.status(400).json({ message: "Cohort not found." });
     const fileContent = req.file.buffer.toString();
     const rawLines = parse(fileContent, {
       columns: false,
@@ -394,6 +408,7 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
 
     const results: any[] = [];
     const errors: any[] = [];
+    let assignedExistingCount = 0;
 
     for (const row of dataRows) {
       const record: any = {};
@@ -429,6 +444,16 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
       }
 
       const phone = record.phone || record["phone number"] || record.tel;
+
+      // Historical imports can assign existing accounts using just their email.
+      if (cohortId && req.body.assignExisting === "true" && email) {
+        const existing = await Ambassador.findOne({ email: email.toLowerCase().trim() });
+        if (existing) {
+          await Ambassador.updateOne({ _id: existing._id }, { $addToSet: { cohortIds: cohortId } });
+          assignedExistingCount++;
+          continue;
+        }
+      }
 
       if (!email || !firstName || !lastName || !institution || !courseOfStudy) {
         errors.push({
@@ -467,6 +492,7 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
         firstName: firstName.trim(),
         lastName: (lastName || "").trim(),
         email: email.toLowerCase().trim(),
+        cohortIds: cohortId ? [new Types.ObjectId(cohortId)] : [],
         profile: {
           institution: institution.trim(),
           courseOfStudy: (courseOfStudy || "").trim(),
@@ -494,6 +520,7 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
     res.json({
       message: "Bulk processing complete",
       successCount: results.length,
+      assignedExistingCount,
       errorCount: errors.length,
       errors,
     });

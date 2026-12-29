@@ -20,6 +20,7 @@ export interface IAmbassador {
     linkedin?: string | undefined;
     facebook?: string | undefined;
   };
+  cohortIds?: Types.ObjectId[];
   createdAt: Date;
 }
 
@@ -44,6 +45,7 @@ const ambassadorSchema = new Schema<IAmbassador>(
     },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date },
+    cohortIds: [{ type: Schema.Types.ObjectId, ref: "Cohort" }],
     profile: {
       phone: String,
       avatar: String,
