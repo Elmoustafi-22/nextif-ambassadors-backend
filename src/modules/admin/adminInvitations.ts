@@ -18,7 +18,7 @@ const acceptSchema = z.object({
   password: z.string().min(8).refine(value => Buffer.byteLength(value, "utf8") <= 72),
 });
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
-const makeInvite = () => {
+export const makeInvite = () => {
   const token = randomBytes(32).toString("hex");
   return { token, fields: { inviteRequired: true, inviteTokenHash: tokenHash(token), inviteExpires: new Date(Date.now() + 24 * 60 * 60 * 1000) } };
 };
@@ -65,5 +65,22 @@ export const acceptAdminInvite = async (req: Request, res: Response) => {
   }, { $set: { password, passwordSet: true, accountStatus: "ACTIVE", inviteRequired: false },
     $unset: { inviteTokenHash: 1, inviteExpires: 1 } }, { new: true });
   if (!admin) return res.status(400).json({ message: "This invitation is invalid or expired. Ask an administrator to resend it." });
+  return res.json({ message: "Password set. You can now sign in." });
+};
+
+export const acceptAmbassadorInvite = async (req: Request, res: Response) => {
+  const parsed = acceptSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "Invalid invitation or password. Use at least 8 characters." });
+  const password = await hashPassword(parsed.data.password);
+  const ambassador = await Ambassador.findOneAndUpdate({
+    inviteTokenHash: tokenHash(parsed.data.token),
+    inviteExpires: { $gt: new Date() },
+    passwordSet: false,
+    accountStatus: { $in: ["PRELOADED", "PASSWORD_PENDING"] },
+  }, {
+    $set: { password, passwordSet: true, accountStatus: "ACTIVE" },
+    $unset: { inviteTokenHash: 1, inviteExpires: 1 },
+  }, { new: true });
+  if (!ambassador) return res.status(400).json({ message: "This invitation is invalid or expired. Ask an administrator to resend it." });
   return res.json({ message: "Password set. You can now sign in." });
 };

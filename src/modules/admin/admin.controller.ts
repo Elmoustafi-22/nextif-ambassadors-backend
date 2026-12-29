@@ -13,6 +13,7 @@ import Complaint from "../complaint/complaint.model";
 import Notification from "../notification/notification.model";
 import Task from "../task/task.model";
 import { EmailService } from "../../utils/email.service";
+import { makeInvite } from "./adminInvitations";
 
 /**
  * MESSAGING / ANNOUCEMENTS
@@ -176,6 +177,7 @@ export const createAmbassador = async (req: Request, res: Response) => {
   }
 
   // Create with PRELOADED status
+  const { token: inviteToken, fields: inviteFields } = makeInvite();
   const ambassador = await Ambassador.create({
     firstName,
     lastName,
@@ -192,6 +194,8 @@ export const createAmbassador = async (req: Request, res: Response) => {
     accountStatus: "PRELOADED",
     passwordSet: false,
     role: "AMBASSADOR",
+    inviteTokenHash: inviteFields.inviteTokenHash,
+    inviteExpires: inviteFields.inviteExpires,
   });
 
   // Send Welcome Email
@@ -200,7 +204,7 @@ export const createAmbassador = async (req: Request, res: Response) => {
     await EmailService.sendAmbassadorWelcomeEmail(
       ambassador.email,
       ambassador.firstName,
-      ambassador.lastName
+      inviteToken
     );
   } catch (error) {
     emailSent = false;
@@ -215,12 +219,15 @@ export const resendAmbassadorWelcome = async (req: Request, res: Response) => {
   if (!/^[a-f\d]{24}$/i.test(req.params.id || "")) {
     return res.status(400).json({ message: "Invalid ambassador ID." });
   }
-  const ambassador = await Ambassador.findOne({
-    _id: req.params.id, accountStatus: { $in: ["PRELOADED", "PASSWORD_PENDING"] }, passwordSet: false,
-  });
+  const { token, fields } = makeInvite();
+  const ambassador = await Ambassador.findOneAndUpdate(
+    { _id: req.params.id, accountStatus: { $in: ["PRELOADED", "PASSWORD_PENDING"] }, passwordSet: false },
+    { $set: { inviteTokenHash: fields.inviteTokenHash, inviteExpires: fields.inviteExpires } },
+    { new: true }
+  );
   if (!ambassador) return res.status(404).json({ message: "Pending ambassador account not found." });
   try {
-    await EmailService.sendAmbassadorWelcomeEmail(ambassador.email, ambassador.firstName, ambassador.lastName);
+    await EmailService.sendAmbassadorWelcomeEmail(ambassador.email, ambassador.firstName, token);
   } catch {
     return res.status(502).json({ message: "Welcome email could not be sent. Please try again." });
   }
@@ -478,6 +485,7 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
         continue;
       }
 
+      const { token: bulkInviteToken, fields: bulkInviteFields } = makeInvite();
       const newAmbassador = await Ambassador.create({
         firstName: firstName.trim(),
         lastName: (lastName || "").trim(),
@@ -491,6 +499,8 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
         accountStatus: "PRELOADED",
         passwordSet: false,
         role: "AMBASSADOR",
+        inviteTokenHash: bulkInviteFields.inviteTokenHash,
+        inviteExpires: bulkInviteFields.inviteExpires,
       });
 
       // Send Welcome Email
@@ -498,7 +508,7 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
         await EmailService.sendAmbassadorWelcomeEmail(
           newAmbassador.email,
           newAmbassador.firstName,
-          newAmbassador.lastName
+          bulkInviteToken
         );
       } catch (error) {
         console.error(`Failed to send email to ${email}:`, error);

@@ -96,34 +96,28 @@ export class EmailService {
   static async sendAmbassadorWelcomeEmail(
     to: string,
     firstName: string,
-    lastName: string
+    token: string
   ) {
-    const loginUrl = env.FRONTEND_URL;
+    const link = new URL("/accept-invite", env.FRONTEND_URL);
+    link.hash = new URLSearchParams({ token, role: "ambassador" }).toString();
 
     const html = `
   <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
     
-    <p>Dear NextIF Ambassador,</p>
+    <p>Dear ${firstName},</p>
 
-    <p>Your NextIF Ambassadors Portal is now active. Kindly log in to update your profile, access onboarding resources, and stay updated on upcoming activities.</p>
+    <p>Your NextIF Ambassadors Portal account is now active. Kindly set your password to log in, update your profile, access onboarding resources, and stay updated on upcoming activities.</p>
 
-    <h3 style="color: #2563eb;">Login Instructions</h3>
-
-    <div style="background: #f9fafb; padding: 15px; border-radius: 8px; margin: 20px 0;">
-      <ul style="margin: 10px 0;">
-        <li><strong>URL:</strong> <a href="${loginUrl}">${loginUrl}</a></li>
-        <li>Click on <strong>First time logging in</strong>, then sign in with:</li>
-        <li><strong>Username:</strong> ${to}</li>
-        <li><strong>Initial Password:</strong> Use your <strong>Last Name</strong> (case-sensitive)</li>
-      </ul>
+    <div style="margin: 24px 0;">
+      <a href="${link.toString()}" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold;">Set your password</a>
     </div>
+
+    <p style="color: #6b7280; font-size: 0.9em;">
+      This link expires in 24 hours. If you need a new link, please contact an administrator.
+    </p>
 
     <p>If you encounter any errors, please send your complaints to 
       <a href="mailto:mustapha.it@nextif.org">mustapha.it@nextif.org</a>.
-    </p>
-
-    <p style="color: #6b7280; font-size: 0.9em;">
-      Important: You will be required to set a new password immediately after your first successful login.
     </p>
 
     <p>Further updates and guidance will be shared through the portal. Please ensure you check it regularly.</p>

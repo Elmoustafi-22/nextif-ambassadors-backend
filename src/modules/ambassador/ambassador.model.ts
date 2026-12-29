@@ -10,6 +10,8 @@ export interface IAmbassador {
   accountStatus: "PRELOADED" | "PASSWORD_PENDING" | "ACTIVE" | "SUSPENDED";
   passwordResetToken?: string | undefined;
   passwordResetExpires?: Date | undefined;
+  inviteTokenHash?: string | undefined;
+  inviteExpires?: Date | undefined;
   profile: {
     phone?: string | undefined;
     avatar?: string | undefined;
@@ -45,6 +47,8 @@ const ambassadorSchema = new Schema<IAmbassador>(
     },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date },
+    inviteTokenHash: { type: String, select: false },
+    inviteExpires: { type: Date },
     cohortIds: [{ type: Schema.Types.ObjectId, ref: "Cohort" }],
     profile: {
       phone: String,

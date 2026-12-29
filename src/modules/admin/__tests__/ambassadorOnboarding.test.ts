@@ -4,7 +4,7 @@ import { EmailService } from "../../../utils/email.service";
 import { createAmbassador, resendAmbassadorWelcome } from "../admin.controller";
 
 jest.mock("../admin.model", () => ({ findOne: jest.fn() }));
-jest.mock("../../ambassador/ambassador.model", () => ({ findOne: jest.fn(), create: jest.fn() }));
+jest.mock("../../ambassador/ambassador.model", () => ({ findOne: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn() }));
 jest.mock("../../../utils/email.service", () => ({ EmailService: { sendAmbassadorWelcomeEmail: jest.fn() } }));
 
 const response = () => {
@@ -28,12 +28,16 @@ describe("manual ambassador onboarding", () => {
     log.mockRestore();
   });
   it("only resends to pending accounts", async () => {
-    (Ambassador.findOne as jest.Mock).mockResolvedValue(null);
+    (Ambassador.findOneAndUpdate as jest.Mock).mockResolvedValue(null);
     const res = response();
     await resendAmbassadorWelcome({ params: { id: "1".repeat(24) } } as any, res);
-    expect(Ambassador.findOne).toHaveBeenCalledWith(expect.objectContaining({
-      accountStatus: { $in: ["PRELOADED", "PASSWORD_PENDING"] }, passwordSet: false,
-    }));
+    expect(Ambassador.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountStatus: { $in: ["PRELOADED", "PASSWORD_PENDING"] }, passwordSet: false,
+      }),
+      expect.any(Object),
+      { new: true }
+    );
     expect(res.status).toHaveBeenCalledWith(404);
     expect(EmailService.sendAmbassadorWelcomeEmail).not.toHaveBeenCalled();
   });
