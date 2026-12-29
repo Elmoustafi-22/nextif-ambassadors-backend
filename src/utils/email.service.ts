@@ -3,6 +3,41 @@ import { Outbox } from "@getoutbox/sdk";
 import { randomUUID } from "node:crypto";
 
 export class EmailService {
+  private static wrapEmailLayout(title: string, bodyHtml: string) {
+    return `
+      <!DOCTYPE html>
+      <html>
+        <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#334155;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:32px 16px;">
+            <tr>
+              <td align="center">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+                  <tr>
+                    <td style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);padding:28px 32px;">
+                      <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#93c5fd;margin-bottom:6px;">NextIF Ambassadors Portal</div>
+                      <h1 style="margin:0;font-size:22px;font-weight:700;color:#ffffff;line-height:1.3;">${title}</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:32px;font-size:15px;line-height:1.65;color:#334155;">
+                      ${bodyHtml}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="background-color:#f8fafc;padding:20px 32px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;text-align:center;">
+                      Need help? Contact <a href="mailto:mustapha.it@nextif.org" style="color:#2563eb;text-decoration:none;font-weight:600;">mustapha.it@nextif.org</a><br/>
+                      <span style="color:#94a3b8;">© ${new Date().getFullYear()} NextIF. All rights reserved.</span>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+      </html>
+    `;
+  }
+
   static async sendAdminInvitation(to: string, token: string) {
     const link = new URL("/accept-invite", env.ADMIN_FRONTEND_URL);
     link.hash = new URLSearchParams({ token }).toString();
@@ -10,7 +45,17 @@ export class EmailService {
       to,
       kind: "admin_invitation",
       subject: "Your NextIF administrator invitation",
-      html: `<p>You have been invited to the NextIF Admin Portal.</p><p><a href="${link.toString()}">Set your password</a></p><p>This link expires in 24 hours. If you did not expect this invitation, you can ignore it.</p>`,
+      html: this.wrapEmailLayout(
+        "Administrator Invitation",
+        `
+          <p style="margin-top:0;">You have been invited as an <strong>Administrator</strong> on the <strong>NextIF Ambassadors Portal</strong>.</p>
+          <p>Click the button below to set your password and activate your account:</p>
+          <div style="margin:28px 0;">
+            <a href="${link.toString()}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:10px;font-weight:600;font-size:15px;">Set your password</a>
+          </div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:0;">This link expires in 24 hours. If you did not expect this invitation, you can safely ignore this email.</p>
+        `
+      ),
     });
   }
 
@@ -101,30 +146,20 @@ export class EmailService {
     const link = new URL("/accept-invite", env.FRONTEND_URL);
     link.hash = new URLSearchParams({ token, role: "ambassador" }).toString();
 
-    const html = `
-  <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-    
-    <p>Dear ${firstName},</p>
-
-    <p>Your NextIF Ambassadors Portal account is now active. Kindly set your password to log in, update your profile, access onboarding resources, and stay updated on upcoming activities.</p>
-
-    <div style="margin: 24px 0;">
-      <a href="${link.toString()}" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold;">Set your password</a>
-    </div>
-
-    <p style="color: #6b7280; font-size: 0.9em;">
-      This link expires in 24 hours. If you need a new link, please contact an administrator.
-    </p>
-
-    <p>If you encounter any errors, please send your complaints to 
-      <a href="mailto:mustapha.it@nextif.org">mustapha.it@nextif.org</a>.
-    </p>
-
-    <p>Further updates and guidance will be shared through the portal. Please ensure you check it regularly.</p>
-
-    <p>Warm regards,<br/>NextIF Team</p>
-  </div>
-`;
+    const html = this.wrapEmailLayout(
+      "Welcome to NextIF!",
+      `
+        <p style="margin-top:0;">Dear <strong>${firstName}</strong>,</p>
+        <p>Your <strong>NextIF Ambassadors Portal</strong> account is now active. Set your password to log in, update your profile, access onboarding resources, and stay updated on upcoming activities.</p>
+        <div style="margin:28px 0;">
+          <a href="${link.toString()}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:10px;font-weight:600;font-size:15px;">Set your password</a>
+        </div>
+        <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;font-size:13px;color:#475569;margin-bottom:16px;">
+          This link expires in <strong>24 hours</strong>. If it expires, please contact an administrator to resend your invitation.
+        </div>
+        <p style="margin-bottom:0;">Warm regards,<br/><strong>The NextIF Team</strong></p>
+      `
+    );
 
     return this.sendViaApi({
       to,
@@ -143,24 +178,22 @@ export class EmailService {
     taskTitle: string,
     dueDate: Date
   ) {
-    const html = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-          <h2 style="color: #2563eb;">Hello ${firstName},</h2>
-          <p>A new task has been assigned to you on the <strong>NextIF Ambassador Portal</strong>.</p>
-          
-          <div style="background: #f9fafb; padding: 15px; border-radius: 8px; margin: 20px 0;">
-            <p style="margin: 0; font-weight: bold;">Task Details:</p>
-            <ul style="margin: 10px 0;">
-              <li><strong>Title:</strong> ${taskTitle}</li>
-              <li><strong>Due Date:</strong> ${dueDate.toLocaleDateString()} ${dueDate.toLocaleTimeString()}</li>
-            </ul>
-          </div>
-          
-          <p>Please log in to your dashboard to view the full details and start working on it.</p>
-          
-          <p>Best regards,<br/>The NextIF Team</p>
+    const html = this.wrapEmailLayout(
+      "New Task Assigned",
+      `
+        <p style="margin-top:0;">Hello <strong>${firstName}</strong>,</p>
+        <p>A new task has been assigned to you on the <strong>NextIF Ambassadors Portal</strong>.</p>
+        <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:10px;padding:16px 20px;margin:22px 0;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#64748b;margin-bottom:8px;">Task Details</div>
+          <p style="margin:0 0 6px 0;"><strong>Title:</strong> ${taskTitle}</p>
+          <p style="margin:0;"><strong>Due Date:</strong> ${dueDate.toLocaleDateString()} ${dueDate.toLocaleTimeString()}</p>
         </div>
-      `;
+        <div style="margin:24px 0;">
+          <a href="${env.FRONTEND_URL}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;font-size:14px;">Open Portal</a>
+        </div>
+        <p style="margin-bottom:0;">Best regards,<br/><strong>The NextIF Team</strong></p>
+      `
+    );
 
     try {
       await this.sendViaApi({
@@ -184,24 +217,20 @@ export class EmailService {
     remark: string,
     newDueDate: Date
   ) {
-    const html = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-          <h2 style="color: #dc2626;">Redo Requested: ${taskTitle}</h2>
-          <p>Hello ${firstName},</p>
-          <p>The admin has reviewed your submission for <strong>${taskTitle}</strong> and requested some changes.</p>
-          
-          <div style="background: #fef2f2; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #fee2e2;">
-            <p style="margin: 0; font-weight: bold; color: #991b1b;">Admin Remark:</p>
-            <p style="margin: 10px 0; color: #b91c1c;">"${remark}"</p>
-            <p style="margin: 10px 0 0 0; font-weight: bold; color: #991b1b;">New Due Date:</p>
-            <p style="margin: 5px 0 0 0; color: #b91c1c;">${newDueDate.toLocaleDateString()} ${newDueDate.toLocaleTimeString()}</p>
-          </div>
-          
-          <p>Please address the feedback and resubmit the task by the new deadline.</p>
-          
-          <p>Best regards,<br/>The NextIF Team</p>
+    const html = this.wrapEmailLayout(
+      `Redo Requested: ${taskTitle}`,
+      `
+        <p style="margin-top:0;">Hello <strong>${firstName}</strong>,</p>
+        <p>An administrator has reviewed your submission for <strong>${taskTitle}</strong> and requested updates.</p>
+        <div style="background-color:#fef2f2;border:1px solid #fecaca;border-left:4px solid #dc2626;border-radius:10px;padding:16px 20px;margin:22px 0;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#991b1b;margin-bottom:6px;">Admin Feedback</div>
+          <p style="margin:0 0 12px 0;color:#b91c1c;">"${remark}"</p>
+          <p style="margin:0;color:#991b1b;"><strong>New Due Date:</strong> ${newDueDate.toLocaleDateString()} ${newDueDate.toLocaleTimeString()}</p>
         </div>
-      `;
+        <p>Please address the feedback and resubmit your task before the new deadline.</p>
+        <p style="margin-bottom:0;">Best regards,<br/><strong>The NextIF Team</strong></p>
+      `
+    );
 
     try {
       await this.sendViaApi({
@@ -223,22 +252,18 @@ export class EmailService {
     firstName: string,
     otp: string
   ) {
-    const html = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-          <h2 style="color: #2563eb;">Password Reset Request</h2>
-          <p>Hello ${firstName},</p>
-          <p>We received a request to reset your password for the <strong>NextIF Ambassador Portal</strong>.</p>
-          <p>Please use the following One-Time Password (OTP) to complete your password reset. This code is valid for 10 minutes.</p>
-          
-          <div style="background: #f9fafb; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
-            <span style="font-size: 32px; font-weight: bold; letter-spacing: 5px; color: #1e3a8a;">${otp}</span>
-          </div>
-          
-          <p>If you did not request a password reset, please ignore this email or contact support if you have concerns.</p>
-          
-          <p>Best regards,<br/>The NextIF Technical Team</p>
+    const html = this.wrapEmailLayout(
+      "Password Reset Request",
+      `
+        <p style="margin-top:0;">Hello <strong>${firstName}</strong>,</p>
+        <p>We received a request to reset your password for the <strong>NextIF Ambassadors Portal</strong>. Use the One-Time Password (OTP) below—it is valid for <strong>10 minutes</strong>.</p>
+        <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:24px 0;text-align:center;">
+          <span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#1e3a8a;font-family:monospace;">${otp}</span>
         </div>
-      `;
+        <p style="font-size:13px;color:#64748b;">If you did not request a password reset, you can safely ignore this email.</p>
+        <p style="margin-bottom:0;">Best regards,<br/><strong>The NextIF Technical Team</strong></p>
+      `
+    );
 
     return this.sendViaApi({
       to,
