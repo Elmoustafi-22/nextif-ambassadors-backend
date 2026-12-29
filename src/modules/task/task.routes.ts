@@ -12,7 +12,7 @@ import {
 } from "./task.controller";
 import { protect } from "../../middlewares/auth.middleware";
 import { role } from "../../middlewares/roles.middleware";
-import { upload } from "../../middlewares/upload.middleware";
+import { handleProofUpload } from "../../middlewares/upload.middleware";
 import { validate } from "../../middlewares/validation.middleware";
 import {
   createTaskSchema,
@@ -33,7 +33,7 @@ taskRouter.get("/my/all", role(["AMBASSADOR"]), getMyTasks);
 taskRouter.post(
   "/:id/submit",
   role(["AMBASSADOR"]),
-  upload.array("proofFiles"),
+  handleProofUpload,
   submitTask
 );
 
