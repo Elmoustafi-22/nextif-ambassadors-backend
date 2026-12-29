@@ -12,7 +12,8 @@ export class NotificationService {
         type: "MESSAGE" | "ANNOUNCEMENT",
         title: string,
         body: string,
-        referenceId?: Types.ObjectId | string
+        referenceId?: Types.ObjectId | string,
+        channel: "IN_APP" | "EMAIL" | "BOTH" = "IN_APP"
     ) {
         return await Notification.create({
             recipientId,
@@ -20,7 +21,8 @@ export class NotificationService {
             type,
             title,
             body,
-            referenceId: referenceId || undefined, // explicit undefined might still trigger exactOptional depending on TS version, but let's try strict object construction
+            referenceId: referenceId || undefined,
+            channel,
             read: false
         } as any);
     }
@@ -34,7 +36,8 @@ export class NotificationService {
         type: "MESSAGE" | "ANNOUNCEMENT",
         title: string,
         body: string,
-        referenceId?: Types.ObjectId | string
+        referenceId?: Types.ObjectId | string,
+        channel: "IN_APP" | "EMAIL" | "BOTH" = "IN_APP"
     ) {
         const notifications = recipientIds.map(id => ({
             recipientId: id,
@@ -43,6 +46,7 @@ export class NotificationService {
             title,
             body,
             referenceId,
+            channel,
             read: false
         }));
 

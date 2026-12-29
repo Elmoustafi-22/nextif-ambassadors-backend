@@ -7,6 +7,7 @@ export interface INotification {
     title: string;
     body: string;
     referenceId?: Types.ObjectId;
+    channel?: "IN_APP" | "EMAIL" | "BOTH";
     read: boolean;
 }
 
@@ -17,6 +18,7 @@ const notificationSchema = new Schema<INotification>({
     title: { type: String, required: true },
     body: { type: String, required: true },
     referenceId: { type: Schema.Types.ObjectId },
+    channel: { type: String, enum: ["IN_APP", "EMAIL", "BOTH"], default: "IN_APP" },
     read: { type: Boolean, default: false },
 }, {
     timestamps: true,
