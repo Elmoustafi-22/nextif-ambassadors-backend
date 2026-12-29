@@ -9,7 +9,8 @@ import {
   requestPasswordReset,
   resetPassword,
   adminFirstLoginController,
-  setupAdminPassword
+  setupAdminPassword,
+  unifiedLogin
 } from "./auth.controller";
 import { protect } from "../../middlewares/auth.middleware";
 import { validate } from "../../middlewares/validation.middleware";
@@ -60,6 +61,7 @@ authRouter.patch(
 );
 
 // Common
+authRouter.post("/login", validate(loginSchema), unifiedLogin);
 authRouter.post("/password-reset-request", requestPasswordReset);
 authRouter.post("/password-reset", resetPassword);
 

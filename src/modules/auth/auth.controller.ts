@@ -352,17 +352,88 @@ export const setupAdminPassword = async (req: Request, res: Response) => {
   });
 };
 
+export const unifiedLogin = async (req: Request, res: Response) => {
+  const { email, password } = req.body;
+  const normalizedEmail = email.toLowerCase();
+
+  const [admin, ambassador] = await Promise.all([
+    Admin.findOne({ email: normalizedEmail }).select("+password"),
+    Ambassador.findOne({ email: normalizedEmail }).select("+password"),
+  ]);
+
+  if (!admin && !ambassador) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+
+  if (admin) {
+    if (admin.accountStatus === "SUSPENDED") {
+      return res.status(403).json({ message: "Account suspended" });
+    }
+    if (!admin.passwordSet) {
+      return res.status(400).json({ message: "Password not set. Please use the link sent to your email." });
+    }
+    const isMatch = await comparePassword(password, admin.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+    const token = generateToken({ id: admin._id.toString(), role: "ADMIN" });
+    return res.json({
+      token,
+      user: {
+        id: admin._id.toString(),
+        email: admin.email,
+        role: "admin",
+        firstName: admin.firstName,
+        lastName: admin.lastName,
+        title: admin.title,
+        avatar: admin.avatar,
+        isFirstLogin: false,
+      },
+    });
+  }
+
+  const amb = ambassador!;
+  if (amb.accountStatus === "SUSPENDED") {
+    return res.status(403).json({ message: "Account suspended" });
+  }
+  if (!amb.passwordSet) {
+    return res.status(400).json({ message: "Password not set. Please use the link sent to your email." });
+  }
+  const isMatch = await comparePassword(password, amb.password as string);
+  if (!isMatch) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+  const token = generateToken({ id: amb._id.toString(), role: "AMBASSADOR" });
+  return res.json({
+    token,
+    user: {
+      id: amb._id.toString(),
+      email: amb.email,
+      role: "ambassador",
+      firstName: amb.firstName,
+      lastName: amb.lastName,
+      profile: amb.profile,
+      isFirstLogin: false,
+    },
+  });
+};
+
 export const requestPasswordReset = async (req: Request, res: Response) => {
   const { email, role } = req.body;
-  console.log(`[PasswordReset] Request received for email: ${email}, role: ${role}`);
+  const normalizedEmail = email.toLowerCase();
 
-  const Model = (role === "ADMIN" ? Admin : Ambassador) as Model<
-    IAdmin | IAmbassador
-  >;
-
-  const user = await Model.findOne({
-    email: email.toLowerCase(),
-  });
+  let user: (IAdmin & { save: () => Promise<any> }) | (IAmbassador & { save: () => Promise<any> }) | null = null;
+  if (role === "ADMIN") {
+    user = await Admin.findOne({ email: normalizedEmail });
+  } else if (role === "AMBASSADOR") {
+    user = await Ambassador.findOne({ email: normalizedEmail });
+  } else {
+    const [admin, ambassador] = await Promise.all([
+      Admin.findOne({ email: normalizedEmail }),
+      Ambassador.findOne({ email: normalizedEmail }),
+    ]);
+    user = admin || ambassador;
+  }
 
   if (!user) {
     console.log(`[PasswordReset] User not found: ${email}`);
@@ -403,7 +474,6 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
 
 export const resetPassword = async (req: Request, res: Response) => {
   const { email, otp, password, role } = req.body;
-  console.log(`[PasswordReset] Reset password attempt for email: ${email}, role: ${role}`);
 
   if (!email || !otp || !password) {
     return res.status(400).json({
@@ -411,17 +481,34 @@ export const resetPassword = async (req: Request, res: Response) => {
     });
   }
 
-  const Model = (role === "ADMIN" ? Admin : Ambassador) as Model<
-    IAdmin | IAmbassador
-  >;
-
+  const normalizedEmail = email.toLowerCase();
   const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
-
-  const user = await Model.findOne({
-    email: email.toLowerCase(),
+  const filter = {
+    email: normalizedEmail,
     passwordResetToken: hashedOtp,
     passwordResetExpires: { $gt: new Date() },
-  }).select("+password");
+  };
+
+  let user: (IAdmin & { save: () => Promise<any> }) | (IAmbassador & { save: () => Promise<any> }) | null = null;
+  let isAmbassador = role === "AMBASSADOR";
+
+  if (role === "ADMIN") {
+    user = await Admin.findOne(filter).select("+password");
+  } else if (role === "AMBASSADOR") {
+    user = await Ambassador.findOne(filter).select("+password");
+  } else {
+    const [admin, ambassador] = await Promise.all([
+      Admin.findOne(filter).select("+password"),
+      Ambassador.findOne(filter).select("+password"),
+    ]);
+    if (admin) {
+      user = admin;
+      isAmbassador = false;
+    } else if (ambassador) {
+      user = ambassador;
+      isAmbassador = true;
+    }
+  }
 
   if (!user) {
     console.log(`[PasswordReset] Invalid or expired OTP for: ${email}`);
@@ -433,7 +520,7 @@ export const resetPassword = async (req: Request, res: Response) => {
   user.password = await hashPassword(password);
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
-  if (role === "AMBASSADOR") {
+  if (isAmbassador) {
     (user as IAmbassador).passwordSet = true;
   }
 
