@@ -40,7 +40,7 @@ export async function concludeCohort(req: Request, res: Response) {
 
 // Supports historical backfill as well as membership in a later year.
 export async function assignCohort(req: Request, res: Response) {
-  const { cohortId } = req.body;
+  const cohortId = req.body.classId ?? req.body.cohortId;
   if (!isValidObjectId(req.params.id) || typeof cohortId !== "string" || !isValidObjectId(cohortId))
     return res.status(400).json({ message: "Invalid ambassador or cohort." });
   if (!await Cohort.exists({ _id: cohortId })) return res.status(404).json({ message: "Cohort not found." });

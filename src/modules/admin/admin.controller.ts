@@ -123,7 +123,7 @@ export const getAllAmbassadors = async (req: Request, res: Response) => {
 
   const query: any = {};
   if (status) query.accountStatus = status;
-  const cohort = req.query.cohort;
+  const cohort = req.query.class ?? req.query.cohort;
   if (cohort === "unassigned") query["cohortIds.0"] = { $exists: false };
   else if (cohort) {
     if (typeof cohort !== "string" || !isValidObjectId(cohort)) return res.status(400).json({ message: "Invalid cohort." });
@@ -146,7 +146,10 @@ export const getAllAmbassadors = async (req: Request, res: Response) => {
   const total = await Ambassador.countDocuments(query);
 
   res.json({
-    data: ambassadors,
+    data: ambassadors.map(ambassador => ({
+      ...ambassador.toObject(),
+      ambassadorClasses: ambassador.cohortIds ?? [],
+    })),
     meta: {
       total,
       page: Number(page),
@@ -170,7 +173,7 @@ export const createAmbassador = async (req: Request, res: Response) => {
     facebook,
   } = req.body;
 
-  const cohortId = await resolveCohort(req.body.cohortId);
+  const cohortId = await resolveCohort(req.body.classId ?? req.body.cohortId);
   if (cohortId === null) return res.status(400).json({ message: "Cohort not found." });
   const existing = await Ambassador.findOne({ email: email.toLowerCase() });
   if (existing) {
@@ -375,7 +378,7 @@ export const bulkOnboardAmbassadors = async (req: Request, res: Response) => {
   }
 
   try {
-    const cohortId = await resolveCohort(req.body.cohortId);
+    const cohortId = await resolveCohort(req.body.classId ?? req.body.cohortId);
     if (cohortId === null) return res.status(400).json({ message: "Cohort not found." });
     const fileContent = req.file.buffer.toString();
     const rawLines = parse(fileContent, {

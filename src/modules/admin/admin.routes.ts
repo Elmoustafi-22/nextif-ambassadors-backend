@@ -56,6 +56,10 @@ adminRouter.get("/cohorts", listCohorts);
 adminRouter.post("/cohorts", createCohort);
 adminRouter.patch("/cohorts/:id/conclude", concludeCohort);
 adminRouter.post("/ambassadors/:id/cohorts", assignCohort);
+adminRouter.get("/ambassador-classes", listCohorts);
+adminRouter.post("/ambassador-classes", createCohort);
+adminRouter.patch("/ambassador-classes/:id/conclude", concludeCohort);
+adminRouter.post("/ambassadors/:id/ambassador-classes", assignCohort);
 
 // Ambassador Management (Admin View)
 adminRouter.post(
