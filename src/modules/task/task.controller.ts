@@ -4,6 +4,7 @@ import TaskSubmission from "./submission.model";
 import Notification from "../notification/notification.model";
 import Ambassador from "../ambassador/ambassador.model";
 import { EmailService } from "../../utils/email.service";
+import { NotificationService } from "../notification/notification.service";
 import { Types } from "mongoose";
 
 /**
@@ -78,9 +79,18 @@ export const createTask = async (req: Request, res: Response) => {
 
   res.status(201).json(task);
 
-  // Send assignment emails
+  // Send assignment emails and in-app notifications
   if (assignedTo && assignedTo.length > 0) {
     try {
+      await NotificationService.broadcast(
+        assignedTo,
+        "AMBASSADOR",
+        "MESSAGE",
+        "New Task Assigned",
+        `You have been assigned a new task: ${task.title}`,
+        task._id,
+        "BOTH"
+      );
       const ambassadors = await Ambassador.find({ _id: { $in: assignedTo } });
       for (const ambassador of ambassadors) {
         await EmailService.sendTaskAssignedEmail(
