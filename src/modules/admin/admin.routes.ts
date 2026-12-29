@@ -1,4 +1,4 @@
-import { listCohorts, createCohort, concludeCohort, assignCohort } from "../cohort/cohort.controller";
+import { listCohorts, createCohort, concludeCohort, assignCohort, bulkAssignClass } from "../cohort/cohort.controller";
 import { Router } from "express";
 import { inviteAdmin, resendAdminInvite } from "./adminInvitations";
 import { protect } from "../../middlewares/auth.middleware";
@@ -60,6 +60,7 @@ adminRouter.get("/ambassador-classes", listCohorts);
 adminRouter.post("/ambassador-classes", createCohort);
 adminRouter.patch("/ambassador-classes/:id/conclude", concludeCohort);
 adminRouter.post("/ambassadors/:id/ambassador-classes", assignCohort);
+adminRouter.post("/ambassadors/assign-class", bulkAssignClass);
 
 // Ambassador Management (Admin View)
 adminRouter.post(

@@ -1,7 +1,8 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { resolveCohort } from "../cohort/cohort.controller";
-import { isValidObjectId, Types } from "mongoose";
+import { ambassadorFilters } from "../ambassador/ambassadorFilters";
+import { Types } from "mongoose";
 import Admin from "./admin.model";
 import Ambassador from "../ambassador/ambassador.model";
 import { hashPassword } from "../../utils/password";
@@ -119,23 +120,9 @@ export const changeAdminPassword = async (req: Request, res: Response) => {
 export const getAllAmbassadors = async (req: Request, res: Response) => {
   if (!req.user) return res.status(401).json({ message: "Unauthorized" });
 
-  const { page = 1, limit = 50, status, search } = req.query;
-
-  const query: any = {};
-  if (status) query.accountStatus = status;
-  const cohort = req.query.class ?? req.query.cohort;
-  if (cohort === "unassigned") query["cohortIds.0"] = { $exists: false };
-  else if (cohort) {
-    if (typeof cohort !== "string" || !isValidObjectId(cohort)) return res.status(400).json({ message: "Invalid cohort." });
-    query.cohortIds = cohort;
-  }
-  if (search) {
-    query.$or = [
-      { firstName: { $regex: search, $options: "i" } },
-      { lastName: { $regex: search, $options: "i" } },
-      { email: { $regex: search, $options: "i" } },
-    ];
-  }
+  const { page = 1, limit = 50 } = req.query;
+  const query = ambassadorFilters(req.query);
+  if (!query) return res.status(400).json({ message: "Invalid ambassador filters." });
 
   const ambassadors = await Ambassador.find(query)
     .populate("cohortIds", "name startDate endDate concludedAt")

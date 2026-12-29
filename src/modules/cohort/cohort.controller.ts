@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { isValidObjectId } from "mongoose";
 import Cohort, { cohortStatus } from "./cohort.model";
 import Ambassador from "../ambassador/ambassador.model";
+import { ambassadorFilters } from "../ambassador/ambassadorFilters";
 
 export async function listCohorts(_req: Request, res: Response) {
   const cohorts = await Cohort.find().sort({ startDate: -1 }).lean();
@@ -53,4 +54,27 @@ export async function resolveCohort(value: unknown): Promise<string | undefined 
   if (value === undefined || value === "") return undefined;
   if (typeof value !== "string" || !isValidObjectId(value)) return null;
   return await Cohort.exists({ _id: value }) ? value : null;
+}
+
+// Existing accounts only. Assignment never sends a welcome email.
+export async function bulkAssignClass(req: Request, res: Response) {
+  const { classId, ids, allMatching, filters, excludedIds = [] } = req.body;
+  if (typeof classId !== "string" || !isValidObjectId(classId))
+    return res.status(400).json({ message: "Select a valid Ambassador Class." });
+  if (!await Cohort.exists({ _id: classId })) return res.status(404).json({ message: "Class not found." });
+  const validIds = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every(id => typeof id === "string" && /^[a-f\d]{24}$/i.test(id));
+  let query: Record<string, any>;
+  if (allMatching === true) {
+    if (!filters || typeof filters !== "object" || Array.isArray(filters) || !validIds(excludedIds))
+      return res.status(400).json({ message: "Invalid selection." });
+    const matching = ambassadorFilters({ search: filters.search, status: filters.status, class: filters.class });
+    if (!matching) return res.status(400).json({ message: "Invalid filters." });
+    query = { ...matching, _id: { $nin: excludedIds } };
+  } else {
+    if (!validIds(ids) || !ids.length) return res.status(400).json({ message: "Select at least one ambassador." });
+    query = { _id: { $in: ids } };
+  }
+  const result = await Ambassador.updateMany(query, { $addToSet: { cohortIds: classId } });
+  res.json({ matchedCount: result.matchedCount, assignedCount: result.modifiedCount });
 }
